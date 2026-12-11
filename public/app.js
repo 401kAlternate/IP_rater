@@ -1,9 +1,10 @@
 const el = (id) => document.getElementById(id);
 const weights = {"Buyer pain":25, "Usability":25, "Differentiation":20, "Demand evidence":20, "Repeatability":10};
-const example = "Timing Backtesting Lab\n\nThis backtesting calculator measures whether a signal became available early enough to change a business decision. A workflow records first public availability, the deadline, and the outcome against a baseline. Use the evidence log template and decision brief to show which signals were actionable.";
+const example = "Timing Backtesting Lab\nBuyer: Independent strategy consultants\nBuyer task: Test whether a market signal arrived in time to act\nUsage rights: Original\n\nThis backtesting calculator measures whether a signal became available early enough to change a business decision. A workflow records first public availability, the deadline, and the outcome against a baseline. Use the evidence log template and decision brief to show which signals were actionable.";
 const storageKey = "ip-rater-briefs-v1";
 let assets = [];
 let current = null;
+let pasteTimer;
 const ratingFields = {};
 
 async function request(path, payload, kind) {
@@ -33,14 +34,17 @@ function documentChanged() {
   current = null;
 }
 
-el("text").addEventListener("input", documentChanged);
+el("text").addEventListener("input", () => {
+  documentChanged();
+  clearTimeout(pasteTimer);
+  const text = el("text").value.trim();
+  if (text.length >= 30) pasteTimer = setTimeout(analyzeDocument, 500);
+});
 el("sample").onclick = () => {
   documentChanged();
   el("text").value = example;
   el("status").textContent = "";
-  el("buyer").value = "independent strategy consultants";
-  el("job").value = "test whether a market signal arrived in time to act";
-  el("rights").value = "Original";
+  analyzeDocument();
 };
 
 el("file").onchange = async () => {
@@ -48,29 +52,46 @@ el("file").onchange = async () => {
   if (!file) return;
   const kind = file.name.split(".").pop().toLowerCase();
   el("file").value = "";
+  clearTimeout(pasteTimer);
   await whileBusy(el("discover"), el("status"), async () => {
     const result = await request("/extract", file, kind);
     documentChanged();
     el("text").value = result.text;
-    return result.warnings.length ? result.warnings.join(" ") : "Text extracted. Review it before continuing.";
+    await fillDocument();
+    return result.warnings.join(" ");
   });
 };
 
-function showExcerpt() {
+function applySuggestion() {
   const item = assets.find((asset) => asset.type === el("asset").value);
+  const draft = item.suggested;
   el("excerpt").textContent = item.location + " · " + item.excerpt;
+  for (const key of ["buyer","job","rights","currency","testPrice","sales","cost"]) {
+    el(key).value = draft[key] ?? "";
+  }
+  for (const [name, value] of Object.entries(draft.ratings)) ratingFields[name].value = value;
+  el("evidence").replaceChildren();
+  draft.evidence.forEach(addEvidence);
+  el("autofill-note").textContent = "Review the inferred buyer, task and ratings. Confirm usage rights and currency. Pricing and sales fields need figures in the source.";
+  el("results").hidden = true;
+  current = null;
 }
-el("asset").onchange = showExcerpt;
-el("discover").onclick = () => whileBusy(el("discover"), el("status"), async () => {
+
+el("asset").onchange = applySuggestion;
+async function fillDocument() {
   const text = el("text").value;
   const candidates = await request("/discover", {text});
-  if (el("text").value !== text) return "The text changed. Find assets again.";
+  if (el("text").value !== text) return;
   assets = candidates;
   el("asset").replaceChildren(...assets.map((item) => new Option(item.type + " · " + item.offer, item.type)));
-  showExcerpt();
+  applySuggestion();
   el("valuation").hidden = false;
-  el("asset").focus();
-});
+}
+function analyzeDocument() {
+  clearTimeout(pasteTimer);
+  return whileBusy(el("discover"), el("status"), fillDocument);
+}
+el("discover").onclick = analyzeDocument;
 
 for (const [name, weight] of Object.entries(weights)) {
   const label = document.createElement("label");
@@ -82,13 +103,20 @@ for (const [name, weight] of Object.entries(weights)) {
   el("ratings").append(label);
 }
 
-el("add").onclick = () => {
+function addEvidence(entry) {
   if (el("evidence").children.length >= 30) return;
   const row = el("evidence-row").content.firstElementChild.cloneNode(true);
   row.querySelector(".remove").onclick = () => row.remove();
   el("evidence").append(row);
-  row.querySelector("select").focus();
-};
+  if (entry) {
+    row.querySelector(".kind").value = entry.kind;
+    row.querySelector(".amount").value = entry.amount;
+    row.querySelector(".source").value = entry.source;
+  } else {
+    row.querySelector("select").focus();
+  }
+}
+el("add").onclick = () => addEvidence();
 
 function briefText(result) {
   const money = (value) => new Intl.NumberFormat(undefined, {style:"currency",currency:result.currency}).format(value);

@@ -67,3 +67,41 @@ class RaterTest(unittest.TestCase):
         output = application(environ, lambda status, headers: statuses.append(status))
         self.assertEqual(statuses, ["200 OK"])
         self.assertEqual(json.loads(b"".join(output))["asset"]["type"], "Calculator")
+
+
+class AutoFillTest(unittest.TestCase):
+    def test_discover_extracts_commercial_fields(self):
+        text = """Offer worksheet
+Buyer: Operations consultants
+Buyer task: Audit onboarding
+Usage rights: Original
+Currency: INR
+Test price: ₹15,000
+Expected sales: 3
+Variable cost per sale: ₹4,000
+Paid pilot: ₹12,000 invoice 42
+Comparable price: USD 200 foreign listing
+"""
+        body = json.dumps({"text": text}).encode()
+        environ = {}
+        setup_testing_defaults(environ)
+        environ.update(PATH_INFO="/discover", REQUEST_METHOD="POST",
+                       CONTENT_LENGTH=str(len(body)))
+        environ["wsgi.input"] = io.BytesIO(body)
+        statuses = []
+        output = application(environ, lambda status, headers: statuses.append(status))
+        self.assertEqual(statuses, ["200 OK"])
+        draft = json.loads(b"".join(output))[0]["suggested"]
+        self.assertEqual((draft["buyer"], draft["job"]), ("Operations consultants", "Audit onboarding"))
+        self.assertEqual((draft["testPrice"], draft["sales"], draft["cost"]), (15000, 3, 4000))
+        self.assertEqual(len(draft["evidence"]), 1)
+        self.assertEqual(draft["ratings"]["Demand evidence"], 3)
+
+    def test_sample_sentence_identifies_job_without_fabricating_evidence(self):
+        from autofill import suggest
+        result = suggest("Duplicate this worksheet for each offer, workflow, or decision rule you want to stress-test.", "Template")
+        self.assertIn("stress-test", result["job"])
+        self.assertTrue(result["buyer"])
+        self.assertEqual(result["rights"], "Unclear")
+        self.assertIsNone(result["testPrice"])
+        self.assertEqual(result["evidence"], [])

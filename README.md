@@ -1,6 +1,6 @@
 # IP Rater
 
-A private, single-owner tool for rating the commercial readiness of uploaded PDF or DOCX documents and pasted text. It finds asset candidates using keyword rules, gives you a weighted rubric, and uses your sales records or comparable asking prices to estimate an offer price. It imports no market data automatically.
+A private, single-owner tool for rating the commercial readiness of uploaded PDF or DOCX documents and pasted text. It finds asset candidates using keyword rules, gives you a weighted rubric, and uses sales records or comparable asking prices to estimate an offer price. Uploading or pasting text drafts the assessment automatically. For dependable extraction, use labels such as Buyer, Buyer task, Usage rights, Currency, Test price, Expected sales, Variable cost per sale, Paid pilot, and Comparable price. Keep one field per line. Review inferred fields and the readiness scores before generating a brief. It imports no market data automatically.
 
 ## Local use
 
