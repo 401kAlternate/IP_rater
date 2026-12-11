@@ -19,8 +19,9 @@ Open http://127.0.0.1:8000 and click **Try an example** for sample text. Documen
 
 1. Push this project to a GitHub repository on branch `main`.
 2. In Render, create a Blueprint from that repository. Allow Render access to this specific repository.
-3. Enter a unique strong `APP_PASSWORD` when applying the Blueprint. Sign into the deployed GUI with username `owner` and that password.
-4. Open the generated Render URL and test an example brief. The Blueprint configures deployment after passing GitHub checks. Render runs the app.
-5. The Blueprint defaults to free hosting, which idles. Select paid compute in the Blueprint if you require continuous availability and have approved recurring costs.
+3. Open the generated Render URL and test an example brief. The Blueprint configures deployment after passing GitHub checks. Render runs the app.
+4. The Blueprint defaults to free hosting, which idles. Select paid compute in the Blueprint if you require continuous availability and have approved recurring costs.
+
+The deployed app has no password protection. Anyone with its URL can use it, so do not submit sensitive documents.
 
 Document analysis uses rules and manually supplied commercial evidence. Compare offers in the same currency and with similar deliverables, rights, and buyer context. Contribution scenarios exclude fixed costs.

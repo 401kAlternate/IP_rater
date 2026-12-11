@@ -1,8 +1,6 @@
 """Serve the GUI and its same-origin document and rating endpoints."""
-import base64
 import json
 import os
-from hmac import compare_digest
 from pathlib import Path
 from wsgiref.simple_server import make_server
 
@@ -12,8 +10,6 @@ PUBLIC = Path(__file__).parent / "public"
 STATIC = {"/": ("index.html", "text/html"), "/style.css": ("style.css", "text/css"),
           "/app.js": ("app.js", "text/javascript")}
 LIMIT = 10 * 1024 * 1024
-PASSWORD = os.environ.get("APP_PASSWORD", "")
-PRODUCTION = os.environ.get("RENDER") == "true"
 
 
 def response(start, status, body, mime="application/json", extra=()):
@@ -32,14 +28,6 @@ def application(environ, start):
     method = environ["REQUEST_METHOD"]
     if path == "/healthz" and method == "GET":
         return response(start, "200 OK", {"status": "ok"})
-    if PRODUCTION and not PASSWORD:
-        return response(start, "503 Service Unavailable", {"error": "Set APP_PASSWORD in Render."})
-    if PASSWORD:
-        expected = "Basic " + base64.b64encode(f"owner:{PASSWORD}".encode()).decode()
-        supplied = environ.get("HTTP_AUTHORIZATION", "").encode("utf-8")
-        if not compare_digest(supplied, expected.encode()):
-            return response(start, "401 Unauthorized", {"error": "Sign in as owner."},
-                            extra=[("WWW-Authenticate", 'Basic realm="IP Rater"')])
     if method == "GET" and path in STATIC:
         filename, mime = STATIC[path]
         return response(start, "200 OK", (PUBLIC / filename).read_bytes(), mime)
