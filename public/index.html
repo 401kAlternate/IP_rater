@@ -1,0 +1,65 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>IP Rater</title>
+<link rel="stylesheet" href="/style.css">
+<script src="/app.js" defer></script>
+</head>
+<body>
+<main>
+<header><div class="brand">IP Rater</div><h1>What could this work sell for?</h1><p>Find sellable assets in a document, rate their readiness, and price an offer using evidence.</p></header>
+<section>
+<h2>Document</h2>
+<div class="toolbar"><label>Upload PDF or DOCX <input type="file" id="file" accept=".pdf,.docx"></label><button type="button" id="sample" class="secondary">Try an example</button></div>
+<label>Paste or review text<textarea id="text" rows="7" maxlength="120000" placeholder="Paste a framework, workflow, template, or other work."></textarea></label>
+<p id="status" role="status"></p>
+<button id="discover" type="button">Find sellable assets</button>
+</section>
+<form id="valuation" hidden>
+<section>
+<h2>Asset and buyer</h2>
+<label>Asset candidate <select id="asset"></select></label>
+<blockquote id="excerpt"></blockquote>
+<div class="grid">
+<label>Buyer<input id="buyer" placeholder="Independent strategy consultants"></label>
+<label>Task they’d pay to complete<input id="job" placeholder="Test whether a market signal provided useful lead time"></label>
+<label>Usage rights<select id="rights"><option>Unclear</option><option>Original</option><option>Licensed for this offer</option><option>Third-party material</option></select></label>
+<label>Currency<select id="currency"><option>INR</option><option>USD</option><option>GBP</option><option>EUR</option></select></label>
+</div>
+</section>
+<section>
+<h2>Commercial readiness</h2>
+<p>Use 0 for absent, 3 for partly demonstrated, and 5 for demonstrated. Add your own judgment for each criterion.</p>
+<div id="ratings" class="grid"></div>
+</section>
+<section>
+<h2>Pricing evidence</h2>
+<p>Add prices for similar offers or what buyers actually paid for this offer. Use the selected currency.</p>
+<div id="evidence"></div><button type="button" id="add" class="secondary">Add price evidence</button>
+<div class="grid scenario">
+<label>Test price per sale<input type="number" id="testPrice" min="0.01" max="1000000000" step="0.01"></label>
+<label>Expected number of sales<input type="number" id="sales" min="0" max="1000000" step="1"></label>
+<label>Variable cost per sale<input type="number" id="cost" min="0" max="1000000000" step="0.01"></label>
+</div>
+<p id="form-status" role="status"></p>
+<button type="submit">Generate decision brief</button>
+</section>
+</form>
+<section id="results" aria-live="polite" hidden>
+<h2>Decision brief</h2>
+<pre id="brief"></pre>
+<div class="toolbar"><button id="save" type="button">Save on this device</button><button id="download" type="button" class="secondary">Download brief</button></div>
+<p id="saved-status" role="status"></p>
+</section>
+<section><h2>Saved briefs</h2><div id="saved"></div></section>
+</main>
+<template id="evidence-row"><div class="evidence-row">
+<label>Evidence type<select class="kind"><option>Comparable asking price</option><option>Paid sale or pilot</option></select></label>
+<label>Price<input class="amount" type="number" min="0.01" max="1000000000" step="0.01" required></label>
+<label>Source or transaction reference<input class="source" required></label>
+<button type="button" class="secondary remove">Remove</button>
+</div></template>
+</body>
+</html>

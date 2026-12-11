@@ -1,0 +1,204 @@
+const el = (id) => document.getElementById(id);
+const weights = {"Buyer pain":25, "Usability":25, "Differentiation":20, "Demand evidence":20, "Repeatability":10};
+const example = "Timing Backtesting Lab\n\nThis backtesting calculator measures whether a signal became available early enough to change a business decision. A workflow records first public availability, the deadline, and the outcome against a baseline. Use the evidence log template and decision brief to show which signals were actionable.";
+const storageKey = "ip-rater-briefs-v1";
+let assets = [];
+let current = null;
+const ratingFields = {};
+
+async function request(path, payload, kind) {
+  const headers = {"Content-Type": kind ? "application/octet-stream" : "application/json"};
+  if (kind) headers["X-File-Kind"] = kind;
+  const response = await fetch(path, {method:"POST", headers, body:kind ? payload : JSON.stringify(payload)});
+  const result = await response.json();
+  if (!response.ok) throw new Error(result.error || "Request failed.");
+  return result;
+}
+
+async function whileBusy(button, status, action) {
+  button.disabled = true;
+  status.textContent = "Working…";
+  try {
+    status.textContent = await action() || "";
+  } catch (error) {
+    status.textContent = error.message;
+  } finally {
+    button.disabled = false;
+  }
+}
+
+function documentChanged() {
+  el("valuation").hidden = true;
+  el("results").hidden = true;
+  current = null;
+}
+
+el("text").addEventListener("input", documentChanged);
+el("sample").onclick = () => {
+  documentChanged();
+  el("text").value = example;
+  el("status").textContent = "";
+  el("buyer").value = "independent strategy consultants";
+  el("job").value = "test whether a market signal arrived in time to act";
+  el("rights").value = "Original";
+};
+
+el("file").onchange = async () => {
+  const file = el("file").files[0];
+  if (!file) return;
+  const kind = file.name.split(".").pop().toLowerCase();
+  el("file").value = "";
+  await whileBusy(el("discover"), el("status"), async () => {
+    const result = await request("/extract", file, kind);
+    documentChanged();
+    el("text").value = result.text;
+    return result.warnings.length ? result.warnings.join(" ") : "Text extracted. Review it before continuing.";
+  });
+};
+
+function showExcerpt() {
+  const item = assets.find((asset) => asset.type === el("asset").value);
+  el("excerpt").textContent = item.location + " · " + item.excerpt;
+}
+el("asset").onchange = showExcerpt;
+el("discover").onclick = () => whileBusy(el("discover"), el("status"), async () => {
+  const text = el("text").value;
+  const candidates = await request("/discover", {text});
+  if (el("text").value !== text) return "The text changed. Find assets again.";
+  assets = candidates;
+  el("asset").replaceChildren(...assets.map((item) => new Option(item.type + " · " + item.offer, item.type)));
+  showExcerpt();
+  el("valuation").hidden = false;
+  el("asset").focus();
+});
+
+for (const [name, weight] of Object.entries(weights)) {
+  const label = document.createElement("label");
+  label.textContent = name + " (" + weight + "%)";
+  const select = document.createElement("select");
+  for (let i = 0; i <= 5; i++) select.add(new Option(i, i));
+  ratingFields[name] = select;
+  label.append(select);
+  el("ratings").append(label);
+}
+
+el("add").onclick = () => {
+  if (el("evidence").children.length >= 30) return;
+  const row = el("evidence-row").content.firstElementChild.cloneNode(true);
+  row.querySelector(".remove").onclick = () => row.remove();
+  el("evidence").append(row);
+  row.querySelector("select").focus();
+};
+
+function briefText(result) {
+  const money = (value) => new Intl.NumberFormat(undefined, {style:"currency",currency:result.currency}).format(value);
+  const {asset, scenario} = result;
+  const basis = result.paid_count ? "paid sales or pilots" : "comparable asking prices";
+  let price = "Insufficient evidence for a price estimate.";
+  if (result.anchor !== null) {
+    price = result.bounds ? money(result.bounds[0]) + "–" + money(result.bounds[1]) : money(result.anchor);
+    price += " observed from " + basis + ". Median " + money(result.anchor) + ".";
+  }
+  const lines = [
+    asset.type + " — " + asset.offer,
+    "Deliverable — " + asset.deliverable,
+    "Buyer — " + (result.buyer || "To specify"),
+    "Buyer’s task — " + (result.job || "To specify"),
+    asset.location + " — “" + asset.excerpt + "”",
+    "",
+    "Commercial readiness — " + result.score + "/100 (your ratings)",
+    ...Object.entries(result.ratings).map(([name, value]) => name + " — " + value + "/5"),
+    "Usage rights — " + result.rights + " (self-reported)",
+    "",
+    "Offer pricing — " + price,
+    "Confidence — " + result.confidence,
+    "Evidence — " + result.paid_count + " paid, " + result.comparable_count + " comparable asking",
+    ...result.evidence.map((row) => row.kind + " · " + money(row.amount) + " · " + row.source),
+  ];
+  if (result.test_price !== null) lines.push("Proposed test price — " + money(result.test_price));
+  if (scenario) {
+    lines.push("Scenario — " + scenario.sales + " sales at " + money(scenario.unit_price));
+    lines.push("Revenue — " + money(scenario.revenue));
+    lines.push("Contribution before fixed costs — " + (scenario.contribution === null ? "Enter variable cost to calculate" : money(scenario.contribution)));
+  }
+  lines.push("", "Next step — " + result.action);
+  return lines.join("\n");
+}
+
+el("valuation").onsubmit = (event) => {
+  event.preventDefault();
+  whileBusy(event.submitter, el("form-status"), async () => {
+    const form = Object.fromEntries(["text","buyer","job","rights","currency","asset"].map((key) => [key, el(key).value]));
+    form.ratings = Object.fromEntries(Object.entries(ratingFields).map(([name, node]) => [name, Number(node.value)]));
+    for (const key of ["testPrice","sales","cost"]) form[key] = el(key).value === "" ? null : Number(el(key).value);
+    form.evidence = [...el("evidence").children].map((row) => ({
+      kind:row.querySelector(".kind").value,
+      amount:Number(row.querySelector(".amount").value),
+      source:row.querySelector(".source").value,
+    }));
+    const result = await request("/rate", form);
+    if (el("valuation").hidden) return "The document changed. Find assets again.";
+    current = {title:result.asset.type + " · " + (result.buyer || result.asset.offer), text:briefText(result)};
+    showBrief(current);
+  });
+};
+
+function showBrief(brief) {
+  current = brief;
+  el("brief").textContent = brief.text;
+  el("saved-status").textContent = "";
+  el("results").hidden = false;
+  el("results").scrollIntoView({block:"start", behavior:"smooth"});
+}
+
+function savedBriefs() {
+  try { return JSON.parse(localStorage.getItem(storageKey) || "[]"); }
+  catch { return []; }
+}
+
+function renderSaved() {
+  const items = savedBriefs();
+  el("saved").replaceChildren();
+  if (!items.length) el("saved").textContent = "No briefs saved on this device.";
+  items.forEach((item, index) => {
+    const row = document.createElement("div");
+    row.className = "saved-row";
+    const open = document.createElement("button");
+    open.className = "secondary";
+    open.textContent = item.title;
+    open.onclick = () => showBrief(item);
+    const remove = document.createElement("button");
+    remove.className = "secondary";
+    remove.textContent = "Remove";
+    remove.onclick = () => {
+      const records = savedBriefs();
+      records.splice(index, 1);
+      localStorage.setItem(storageKey, JSON.stringify(records));
+      renderSaved();
+    };
+    row.append(open, remove);
+    el("saved").append(row);
+  });
+}
+
+el("save").onclick = () => {
+  if (!current) return;
+  const records = savedBriefs().filter((item) => item.text !== current.text);
+  try {
+    localStorage.setItem(storageKey, JSON.stringify([current, ...records]));
+    el("saved-status").textContent = "Saved on this device.";
+    renderSaved();
+  } catch {
+    el("saved-status").textContent = "This browser could not save the brief. Download a copy.";
+  }
+};
+el("download").onclick = () => {
+  if (!current) return;
+  const url = URL.createObjectURL(new Blob([current.text], {type:"text/plain;charset=utf-8"}));
+  const link = document.createElement("a");
+  link.href = url;
+  link.download = "ip-rater-decision-brief.txt";
+  link.click();
+  setTimeout(() => URL.revokeObjectURL(url), 1000);
+};
+renderSaved();
