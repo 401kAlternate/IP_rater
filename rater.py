@@ -153,13 +153,13 @@ def rate(data):
             raise ValueError(f"Enter a valid nonnegative {label.lower()}.")
     if sales is not None and int(sales) != sales:
         raise ValueError("Sales must be a whole number.")
-    draft = suggest(text, asset["type"], len(assets) == 1)
+    draft = suggest(text, asset["type"], len(assets) == 1, asset["excerpt"])
     if currency == draft["currency"] and test_price == draft["pricing"]["amount"]:
         pricing = draft["pricing"]
     elif test_price:
         pricing = {"amount": test_price, "range": None, "basis": "User-entered test price"}
     else:
-        pricing = offer_price(asset["type"], currency, ratings, evidence)
+        pricing = offer_price(asset["type"], currency, ratings, evidence, benchmark=draft["benchmark"])
     price = pricing["amount"]
     scenario = None
     if price is not None and sales is not None:
@@ -176,5 +176,5 @@ def rate(data):
     return {"asset": asset, "score": round(score), "ratings": ratings, "rights": rights,
             "buyer": buyer, "job": job, "currency": currency, "bounds": bounds,
             "anchor": anchor, "confidence": confidence, "paid_count": len(paid),
-            "comparable_count": len(comps), "test_price": price, "pricing": pricing,
+            "comparable_count": len(comps), "test_price": price, "pricing": pricing, "benchmark": draft["benchmark"],
             "scenario": scenario, "action": action, "evidence": evidence}

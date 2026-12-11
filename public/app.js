@@ -66,6 +66,12 @@ function formatMoney(value, currency) {
   return new Intl.NumberFormat(undefined, {style:"currency", currency, maximumFractionDigits:2}).format(value);
 }
 
+function benchmarkText(benchmark) {
+  if (!benchmark) return "No clear catalogue match.";
+  const match = benchmark.match === "title" ? "Title match" : "Related purpose";
+  return "Blue Ocean Tool #" + benchmark.number + " · " + benchmark.group + " · " + match;
+}
+
 function applySuggestion() {
   const item = assets.find((asset) => asset.type === el("asset").value);
   const draft = item.suggested;
@@ -78,7 +84,7 @@ function applySuggestion() {
   draft.evidence.forEach(addEvidence);
   const {basis, range} = draft.pricing;
   const band = range ? " · " + range.map((amount) => formatMoney(amount, draft.currency)).join("–") : "";
-  el("autofill-note").textContent = basis + band + ". Review usage rights and currency before using the offer price.";
+  el("autofill-note").textContent = basis + band + ". " + benchmarkText(draft.benchmark) + " Review usage rights and currency before using the offer price.";
 
   el("results").hidden = true;
   current = null;
@@ -145,6 +151,7 @@ function briefText(result) {
     ...Object.entries(result.ratings).map(([name, value]) => name + " — " + value + "/5"),
     "Usage rights — " + result.rights + " (self-reported)",
     "",
+    benchmarkText(result.benchmark),
     "Observed pricing — " + price,
     "Confidence — " + result.confidence,
     "Evidence — " + result.paid_count + " paid, " + result.comparable_count + " comparable asking",

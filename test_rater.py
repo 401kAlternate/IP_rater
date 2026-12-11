@@ -104,7 +104,7 @@ Comparable price: USD 200 foreign listing
         self.assertTrue(result["buyer"])
         self.assertEqual(result["rights"], "Unclear")
         self.assertGreater(result["testPrice"], 0)
-        self.assertEqual(result["pricing"]["basis"], "Rule-based test-price band")
+        self.assertEqual(result["pricing"]["basis"], "General test-price band")
         self.assertEqual(result["evidence"], [])
 
     def test_multi_asset_prices_use_own_offer_and_scoped_evidence(self):
@@ -115,5 +115,21 @@ Comparable price: USD 200 foreign listing
         workflow = suggest(text, "Workflow", single_offer=False)
         self.assertEqual(template["testPrice"], 999)
         self.assertEqual(template["pricing"]["basis"], "Stated in document")
-        self.assertEqual(workflow["pricing"]["basis"], "Rule-based test-price band")
+        self.assertEqual(workflow["pricing"]["basis"], "General test-price band")
         self.assertGreater(workflow["testPrice"], template["testPrice"])
+
+    def test_timing_backtesting_matches_tool_56_and_prices_the_offer(self):
+        from autofill import suggest
+        from catalogue import index
+        self.assertEqual([entry[0] for entry in index()], list(range(1, 151)))
+        draft = suggest("Timing Backtesting Lab. A calculator that tests market-entry windows.", "Calculator")
+        self.assertEqual(draft["benchmark"]["number"], 56)
+        self.assertEqual(draft["pricing"]["basis"], "Catalogue-based test-price band")
+        self.assertEqual(draft["pricing"]["range"], [6250, 25000])
+
+    def test_catalogue_never_overrides_document_price(self):
+        from autofill import suggest
+        draft = suggest("Timing Backtesting Lab. A calculator for market-entry windows.\nTest price: ₹15,000", "Calculator")
+        self.assertEqual(draft["benchmark"]["number"], 56)
+        self.assertEqual(draft["testPrice"], 15000)
+        self.assertEqual(draft["pricing"]["basis"], "Stated in document")

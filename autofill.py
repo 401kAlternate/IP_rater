@@ -2,6 +2,8 @@
 import re
 from statistics import median
 
+from catalogue import match as match_catalogue
+
 CURRENCY = r"(?:(?<![A-Za-z])(?:INR|USD|GBP|EUR)(?![A-Za-z])|₹|\$|£|€)"
 AMOUNT = r"(?:\d[\d,]*(?:\.\d{1,2})?)"
 CODES = {"₹": "INR", "$": "USD", "£": "GBP", "€": "EUR"}
@@ -23,7 +25,7 @@ PRICE_BANDS["EUR"] = PRICE_BANDS["USD"]
 PRICE_BANDS["GBP"] = PRICE_BANDS["USD"]
 
 
-def offer_price(asset, currency, ratings, evidence, stated=None):
+def offer_price(asset, currency, ratings, evidence, stated=None, benchmark=None):
     if stated is not None:
         return {"amount": stated, "range": None, "basis": "Stated in document"}
     for kind, basis in (("Paid sale or pilot", "Paid prices stated in document"),
@@ -34,10 +36,13 @@ def offer_price(asset, currency, ratings, evidence, stated=None):
                     "range": [min(amounts), max(amounts)] if len(amounts) > 1 else None,
                     "basis": basis}
     low, high = PRICE_BANDS[currency][asset]
+    if benchmark:
+        low, high = (round(bound * benchmark["factor"]) for bound in (low, high))
     strength = sum(ratings[name] for name in
                    ("Buyer pain", "Usability", "Differentiation", "Repeatability")) / 20
     return {"amount": round(low + (high - low) * strength),
-            "range": [low, high], "basis": "Rule-based test-price band"}
+            "range": [low, high],
+            "basis": "Catalogue-based test-price band" if benchmark else "General test-price band"}
 
 
 def field(text, names):
@@ -55,7 +60,7 @@ def money(text):
     return float(match["amount"].replace(",", "")), CODES.get(unit, unit) or None
 
 
-def suggest(text, asset, single_offer=True):
+def suggest(text, asset, single_offer=True, excerpt=""):
     offer_lines = text if single_offer else "\n".join(
         line.split("|", 1)[1] for line in text.splitlines()
         if "|" in line and line.split("|", 1)[0].strip().casefold() == asset.casefold()
@@ -126,7 +131,8 @@ def suggest(text, asset, single_offer=True):
         "Demand evidence": min(5, paid + 2) if paid else 1 if evidence else 0,
         "Repeatability": 4 if reusable and steps >= 3 else 3 if reusable else 1 if steps else 0,
     }
-    pricing = offer_price(asset, currency or "INR", ratings, evidence, test)
+    benchmark = match_catalogue(text, excerpt)
+    pricing = offer_price(asset, currency or "INR", ratings, evidence, test, benchmark)
     return {"buyer": buyer, "job": job, "rights": rights, "currency": currency or "INR",
-            "testPrice": pricing["amount"], "pricing": pricing, "cost": cost, "sales": sales, "evidence": evidence,
+            "testPrice": pricing["amount"], "pricing": pricing, "benchmark": benchmark, "cost": cost, "sales": sales, "evidence": evidence,
             "ratings": ratings}
