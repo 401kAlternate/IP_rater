@@ -55,8 +55,9 @@ def application(environ, start):
                 text = data["text"].strip()
                 if not 30 <= len(text) <= MAX_TEXT:
                     raise ValueError("Enter between 30 and 120,000 characters of document text.")
-                result = [{**asset, "suggested": suggest(text, asset["type"])}
-                          for asset in discover(text)]
+                assets = discover(text)
+                result = [{**asset, "suggested": suggest(text, asset["type"], len(assets) == 1)}
+                          for asset in assets]
             else:
                 result = rate(data)
         return response(start, "200 OK", result)

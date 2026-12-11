@@ -25,3 +25,9 @@ Open http://127.0.0.1:8000 and click **Try an example** for sample text. Documen
 The deployed app has no password protection. Anyone with its URL can use it, so do not submit sensitive documents.
 
 Document analysis uses rules and manually supplied commercial evidence. Compare offers in the same currency and with similar deliverables, rights, and buyer context. Contribution scenarios exclude fixed costs.
+
+## Suggested offer prices
+
+Each asset receives a price per offer. The rater uses a stated test price first, then the median of stated paid prices or comparable asking prices. With no suitable figures, it chooses within a fixed currency and offer-type band using the document's draft scores for buyer pain, usability, differentiation, and repeatability. These bands are sales-test assumptions. They do not establish the market value of the IP rights.
+
+For documents describing multiple assets, prefix monetary or sales fields with the asset type and a pipe, for example `Template | Test price: ₹999` or `Workflow | Paid pilot: ₹12,000 — invoice 42`. Unscoped figures are used only when one asset is detected.

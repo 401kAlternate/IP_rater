@@ -62,6 +62,10 @@ el("file").onchange = async () => {
   });
 };
 
+function formatMoney(value, currency) {
+  return new Intl.NumberFormat(undefined, {style:"currency", currency, maximumFractionDigits:2}).format(value);
+}
+
 function applySuggestion() {
   const item = assets.find((asset) => asset.type === el("asset").value);
   const draft = item.suggested;
@@ -72,7 +76,10 @@ function applySuggestion() {
   for (const [name, value] of Object.entries(draft.ratings)) ratingFields[name].value = value;
   el("evidence").replaceChildren();
   draft.evidence.forEach(addEvidence);
-  el("autofill-note").textContent = "Review the inferred buyer, task and ratings. Confirm usage rights and currency. Pricing and sales fields need figures in the source.";
+  const {basis, range} = draft.pricing;
+  const band = range ? " · " + range.map((amount) => formatMoney(amount, draft.currency)).join("–") : "";
+  el("autofill-note").textContent = basis + band + ". Review usage rights and currency before using the offer price.";
+
   el("results").hidden = true;
   current = null;
 }
@@ -83,7 +90,7 @@ async function fillDocument() {
   const candidates = await request("/discover", {text});
   if (el("text").value !== text) return;
   assets = candidates;
-  el("asset").replaceChildren(...assets.map((item) => new Option(item.type + " · " + item.offer, item.type)));
+  el("asset").replaceChildren(...assets.map((item) => new Option(item.type + " · " + item.offer + " · " + formatMoney(item.suggested.testPrice, item.suggested.currency), item.type)));
   applySuggestion();
   el("valuation").hidden = false;
 }
@@ -122,7 +129,7 @@ function briefText(result) {
   const money = (value) => new Intl.NumberFormat(undefined, {style:"currency",currency:result.currency}).format(value);
   const {asset, scenario} = result;
   const basis = result.paid_count ? "paid sales or pilots" : "comparable asking prices";
-  let price = "Insufficient evidence for a price estimate.";
+  let price = "No paid or comparable prices supplied.";
   if (result.anchor !== null) {
     price = result.bounds ? money(result.bounds[0]) + "–" + money(result.bounds[1]) : money(result.anchor);
     price += " observed from " + basis + ". Median " + money(result.anchor) + ".";
@@ -138,12 +145,14 @@ function briefText(result) {
     ...Object.entries(result.ratings).map(([name, value]) => name + " — " + value + "/5"),
     "Usage rights — " + result.rights + " (self-reported)",
     "",
-    "Offer pricing — " + price,
+    "Observed pricing — " + price,
     "Confidence — " + result.confidence,
     "Evidence — " + result.paid_count + " paid, " + result.comparable_count + " comparable asking",
     ...result.evidence.map((row) => row.kind + " · " + money(row.amount) + " · " + row.source),
   ];
-  if (result.test_price !== null) lines.push("Proposed test price — " + money(result.test_price));
+  const {pricing} = result;
+  lines.push("Suggested offer price — " + money(pricing.amount) + " · " + pricing.basis);
+  if (pricing.range) lines.push("Price range — " + pricing.range.map(money).join("–"));
   if (scenario) {
     lines.push("Scenario — " + scenario.sales + " sales at " + money(scenario.unit_price));
     lines.push("Revenue — " + money(scenario.revenue));

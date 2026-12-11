@@ -103,5 +103,17 @@ Comparable price: USD 200 foreign listing
         self.assertIn("stress-test", result["job"])
         self.assertTrue(result["buyer"])
         self.assertEqual(result["rights"], "Unclear")
-        self.assertIsNone(result["testPrice"])
+        self.assertGreater(result["testPrice"], 0)
+        self.assertEqual(result["pricing"]["basis"], "Rule-based test-price band")
         self.assertEqual(result["evidence"], [])
+
+    def test_multi_asset_prices_use_own_offer_and_scoped_evidence(self):
+        from autofill import suggest
+        text = ("A workflow and reusable template help operators to improve onboarding.\n"
+                "Test price: ₹50,000\nTemplate | Test price: ₹999\n")
+        template = suggest(text, "Template", single_offer=False)
+        workflow = suggest(text, "Workflow", single_offer=False)
+        self.assertEqual(template["testPrice"], 999)
+        self.assertEqual(template["pricing"]["basis"], "Stated in document")
+        self.assertEqual(workflow["pricing"]["basis"], "Rule-based test-price band")
+        self.assertGreater(workflow["testPrice"], template["testPrice"])

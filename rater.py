@@ -4,6 +4,8 @@ from statistics import median
 from zipfile import ZipFile
 import re
 
+from autofill import offer_price, suggest
+
 import fitz
 from docx import Document
 
@@ -151,7 +153,14 @@ def rate(data):
             raise ValueError(f"Enter a valid nonnegative {label.lower()}.")
     if sales is not None and int(sales) != sales:
         raise ValueError("Sales must be a whole number.")
-    price = test_price if test_price else anchor
+    draft = suggest(text, asset["type"], len(assets) == 1)
+    if currency == draft["currency"] and test_price == draft["pricing"]["amount"]:
+        pricing = draft["pricing"]
+    elif test_price:
+        pricing = {"amount": test_price, "range": None, "basis": "User-entered test price"}
+    else:
+        pricing = offer_price(asset["type"], currency, ratings, evidence)
+    price = pricing["amount"]
     scenario = None
     if price is not None and sales is not None:
         scenario = {"unit_price": price, "sales": sales, "revenue": round(price * sales, 2),
@@ -167,5 +176,5 @@ def rate(data):
     return {"asset": asset, "score": round(score), "ratings": ratings, "rights": rights,
             "buyer": buyer, "job": job, "currency": currency, "bounds": bounds,
             "anchor": anchor, "confidence": confidence, "paid_count": len(paid),
-            "comparable_count": len(comps), "test_price": test_price,
+            "comparable_count": len(comps), "test_price": price, "pricing": pricing,
             "scenario": scenario, "action": action, "evidence": evidence}

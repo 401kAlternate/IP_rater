@@ -1,9 +1,43 @@
 """Extract draft offer inputs from the document without external lookups."""
 import re
+from statistics import median
 
 CURRENCY = r"(?:(?<![A-Za-z])(?:INR|USD|GBP|EUR)(?![A-Za-z])|₹|\$|£|€)"
 AMOUNT = r"(?:\d[\d,]*(?:\.\d{1,2})?)"
 CODES = {"₹": "INR", "$": "USD", "£": "GBP", "€": "EUR"}
+
+
+# Starting test-price bands for one delivery of each offer, in local currency.
+# These are editable pricing assumptions and do not come from market data.
+PRICE_BANDS = {
+    "INR": {"Framework": (3000, 12000), "Calculator": (5000, 20000),
+            "Workflow": (8000, 30000), "Checklist": (199, 999),
+            "Template": (399, 1999), "Script": (499, 2499),
+            "Dataset": (2500, 15000), "Guide": (299, 1499)},
+    "USD": {"Framework": (75, 300), "Calculator": (125, 500),
+            "Workflow": (200, 750), "Checklist": (5, 25),
+            "Template": (10, 50), "Script": (15, 65),
+            "Dataset": (60, 375), "Guide": (8, 40)},
+}
+PRICE_BANDS["EUR"] = PRICE_BANDS["USD"]
+PRICE_BANDS["GBP"] = PRICE_BANDS["USD"]
+
+
+def offer_price(asset, currency, ratings, evidence, stated=None):
+    if stated is not None:
+        return {"amount": stated, "range": None, "basis": "Stated in document"}
+    for kind, basis in (("Paid sale or pilot", "Paid prices stated in document"),
+                        ("Comparable asking price", "Comparable prices stated in document")):
+        amounts = [row["amount"] for row in evidence if row["kind"] == kind]
+        if amounts:
+            return {"amount": round(median(amounts), 2),
+                    "range": [min(amounts), max(amounts)] if len(amounts) > 1 else None,
+                    "basis": basis}
+    low, high = PRICE_BANDS[currency][asset]
+    strength = sum(ratings[name] for name in
+                   ("Buyer pain", "Usability", "Differentiation", "Repeatability")) / 20
+    return {"amount": round(low + (high - low) * strength),
+            "range": [low, high], "basis": "Rule-based test-price band"}
 
 
 def field(text, names):
@@ -21,7 +55,11 @@ def money(text):
     return float(match["amount"].replace(",", "")), CODES.get(unit, unit) or None
 
 
-def suggest(text, asset):
+def suggest(text, asset, single_offer=True):
+    offer_lines = text if single_offer else "\n".join(
+        line.split("|", 1)[1] for line in text.splitlines()
+        if "|" in line and line.split("|", 1)[0].strip().casefold() == asset.casefold()
+    )
     buyer = field(text, r"target buyers?|buyers?|target audience|audience|ideal customer|customer segment|who it.s for")
     job = field(text, r"job to be done|buyer.s task|task they.d pay to complete|buyer task|use case|purpose")
     if not buyer:
@@ -50,9 +88,9 @@ def suggest(text, asset):
         "original": "Original", "licensed for this offer": "Licensed for this offer",
         "third-party material": "Third-party material", "third-party": "Third-party material",
     }.get(rights_text, "Unclear")
-    test, test_currency = money(field(text, r"test price(?: per sale)?|proposed price|asking price for this offer"))
-    cost, cost_currency = money(field(text, r"variable cost(?: per sale)?|unit cost|delivery cost per sale"))
-    sales_text = field(text, r"expected (?:number of )?sales|projected units|sales assumption")
+    test, test_currency = money(field(offer_lines, r"test price(?: per sale)?|proposed price|asking price for this offer"))
+    cost, cost_currency = money(field(offer_lines, r"variable cost(?: per sale)?|unit cost|delivery cost per sale"))
+    sales_text = field(offer_lines, r"expected (?:number of )?sales|projected units|sales assumption")
     sales_match = re.match(r"([\d,]+)(?=\s|$)", sales_text)
     sales = int(sales_match[1].replace(",", "")) if sales_match else None
     declared = field(text, "currency").strip(".").upper()
@@ -65,7 +103,7 @@ def suggest(text, asset):
     cost = cost if cost is not None and cost <= 1e9 and cost_currency in {None, currency} else None
     sales = sales if sales is not None and sales <= 1e6 else None
     evidence = []
-    for line in text.splitlines():
+    for line in offer_lines.splitlines():
         match = re.match(r"^\s*(?:[-*•]\s*)?"
                          r"(paid (?:sale(?: or pilot)?|pilot|invoice)|comparable (?:asking )?price)"
                          r"\s*[:=–—-]\s*(.+)", line, re.I)
@@ -88,6 +126,7 @@ def suggest(text, asset):
         "Demand evidence": min(5, paid + 2) if paid else 1 if evidence else 0,
         "Repeatability": 4 if reusable and steps >= 3 else 3 if reusable else 1 if steps else 0,
     }
+    pricing = offer_price(asset, currency or "INR", ratings, evidence, test)
     return {"buyer": buyer, "job": job, "rights": rights, "currency": currency or "INR",
-            "testPrice": test, "cost": cost, "sales": sales, "evidence": evidence,
+            "testPrice": pricing["amount"], "pricing": pricing, "cost": cost, "sales": sales, "evidence": evidence,
             "ratings": ratings}
