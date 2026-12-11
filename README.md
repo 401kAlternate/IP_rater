@@ -33,3 +33,5 @@ Each asset receives a price per offer. The rater uses a stated test price first,
 For documents describing multiple assets, prefix monetary or sales fields with the asset type and a pipe, for example `Template | Test price: ₹999` or `Workflow | Paid pilot: ₹12,000 — invoice 42`. Unscoped figures are used only when one asset is detected.
 
 The Blue Ocean catalogue index covers tools #1–#150. It stores matching fingerprints and tool numbers instead of the source catalogue text. The rater prioritizes distinctive title matches, then looks for overlap in title and purpose. Clear matches adjust the starting band by catalogue group. Unclear or tied matches use the general band. The catalogue is a reference for tool type and purpose, with no transaction prices in the inventory.
+
+Expected sales and variable cost per sale use scoped values stated in the document, including zero. Missing values are filled independently using an offer-specific 30-day sales-test target and a cost allowance that is a share of the suggested offer price. These are editable planning assumptions. The cost allowance follows changes to the test price until the user edits the cost directly.

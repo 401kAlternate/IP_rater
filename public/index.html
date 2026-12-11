@@ -41,8 +41,8 @@
 <div id="evidence"></div><button type="button" id="add" class="secondary">Add price evidence</button>
 <div class="grid scenario">
 <label>Test price per sale<input type="number" id="testPrice" min="0.01" max="1000000000" step="0.01"></label>
-<label>Expected number of sales<input type="number" id="sales" min="0" max="1000000" step="1"></label>
-<label>Variable cost per sale<input type="number" id="cost" min="0" max="1000000000" step="0.01"></label>
+<label>Expected number of sales<input type="number" id="sales" min="0" max="1000000" step="1" aria-describedby="sales-basis"><small id="sales-basis"></small></label>
+<label>Variable cost per sale<input type="number" id="cost" min="0" max="1000000000" step="0.01" aria-describedby="cost-basis"><small id="cost-basis"></small></label>
 </div>
 <p id="form-status" role="status"></p>
 <button type="submit">Generate decision brief</button>

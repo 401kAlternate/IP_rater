@@ -161,9 +161,16 @@ def rate(data):
     else:
         pricing = offer_price(asset["type"], currency, ratings, evidence, benchmark=draft["benchmark"])
     price = pricing["amount"]
+    defaults = draft["assumptions"]
+    cost_share = defaults["cost_share"]
+    reference_cost = draft["cost"] if cost_share is None else round(price * cost_share, 2)
+    sales_basis = defaults["sales"] if sales == draft["sales"] else "User-entered quantity"
+    cost_basis = (defaults["cost"] if currency == draft["currency"] and cost == reference_cost
+                  else "User-entered cost")
     scenario = None
     if price is not None and sales is not None:
-        scenario = {"unit_price": price, "sales": sales, "revenue": round(price * sales, 2),
+        scenario = {"unit_price": price, "sales": sales, "cost": cost, "sales_basis": sales_basis,
+                    "cost_basis": cost_basis, "revenue": round(price * sales, 2),
                     "contribution": round((price - cost) * sales, 2) if cost is not None else None}
     if not can_sell:
         action = "Confirm that you have permission to use and commercialize the material before testing an offer."

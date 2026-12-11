@@ -5,6 +5,7 @@ const storageKey = "ip-rater-briefs-v1";
 let assets = [];
 let current = null;
 let pasteTimer;
+let autoCostShare = null;
 const ratingFields = {};
 
 async function request(path, payload, kind) {
@@ -79,6 +80,9 @@ function applySuggestion() {
   for (const key of ["buyer","job","rights","currency","testPrice","sales","cost"]) {
     el(key).value = draft[key] ?? "";
   }
+  autoCostShare = draft.assumptions.cost_share;
+  el("sales-basis").textContent = draft.assumptions.sales;
+  el("cost-basis").textContent = draft.assumptions.cost;
   for (const [name, value] of Object.entries(draft.ratings)) ratingFields[name].value = value;
   el("evidence").replaceChildren();
   draft.evidence.forEach(addEvidence);
@@ -91,6 +95,18 @@ function applySuggestion() {
 }
 
 el("asset").onchange = applySuggestion;
+el("sales").addEventListener("input", () => {
+  el("sales-basis").textContent = el("sales").value ? "User-entered quantity" : "";
+});
+el("cost").addEventListener("input", () => {
+  autoCostShare = null;
+  el("cost-basis").textContent = el("cost").value ? "User-entered cost" : "";
+});
+el("testPrice").addEventListener("input", () => {
+  if (autoCostShare === null) return;
+  const price = el("testPrice").valueAsNumber;
+  el("cost").value = Number.isFinite(price) && price >= 0 ? (price * autoCostShare).toFixed(2) : "";
+});
 async function fillDocument() {
   const text = el("text").value;
   const candidates = await request("/discover", {text});
@@ -161,7 +177,8 @@ function briefText(result) {
   lines.push("Suggested offer price — " + money(pricing.amount) + " · " + pricing.basis);
   if (pricing.range) lines.push("Price range — " + pricing.range.map(money).join("–"));
   if (scenario) {
-    lines.push("Scenario — " + scenario.sales + " sales at " + money(scenario.unit_price));
+    lines.push("Scenario — " + scenario.sales + " sales at " + money(scenario.unit_price) + " · " + scenario.sales_basis);
+    if (scenario.cost !== null) lines.push("Variable cost per sale — " + money(scenario.cost) + " · " + scenario.cost_basis);
     lines.push("Revenue — " + money(scenario.revenue));
     lines.push("Contribution before fixed costs — " + (scenario.contribution === null ? "Enter variable cost to calculate" : money(scenario.contribution)));
   }

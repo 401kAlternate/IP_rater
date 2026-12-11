@@ -25,6 +25,14 @@ PRICE_BANDS["EUR"] = PRICE_BANDS["USD"]
 PRICE_BANDS["GBP"] = PRICE_BANDS["USD"]
 
 
+# Unit targets for a 30-day test and cost allowances as shares of the offer price.
+SCENARIO_DEFAULTS = {
+    "Framework": (2, 0.35), "Calculator": (2, 0.40), "Workflow": (1, 0.45),
+    "Checklist": (10, 0.10), "Template": (10, 0.10), "Script": (8, 0.12),
+    "Dataset": (2, 0.25), "Guide": (8, 0.10),
+}
+
+
 def offer_price(asset, currency, ratings, evidence, stated=None, benchmark=None):
     if stated is not None:
         return {"amount": stated, "range": None, "basis": "Stated in document"}
@@ -96,7 +104,7 @@ def suggest(text, asset, single_offer=True, excerpt=""):
     test, test_currency = money(field(offer_lines, r"test price(?: per sale)?|proposed price|asking price for this offer"))
     cost, cost_currency = money(field(offer_lines, r"variable cost(?: per sale)?|unit cost|delivery cost per sale"))
     sales_text = field(offer_lines, r"expected (?:number of )?sales|projected units|sales assumption")
-    sales_match = re.match(r"([\d,]+)(?=\s|$)", sales_text)
+    sales_match = re.match(r"(\d[\d,]*)(?=\s|/|$)", sales_text)
     sales = int(sales_match[1].replace(",", "")) if sales_match else None
     declared = field(text, "currency").strip(".").upper()
     tokens = re.findall(CURRENCY, text, re.I)
@@ -133,6 +141,16 @@ def suggest(text, asset, single_offer=True, excerpt=""):
     }
     benchmark = match_catalogue(text, excerpt)
     pricing = offer_price(asset, currency or "INR", ratings, evidence, test, benchmark)
+    target, cost_share = SCENARIO_DEFAULTS[asset]
+    assumptions = {
+        "sales": "Stated in document" if sales is not None else "30-day test target",
+        "cost": "Stated in document" if cost is not None else
+                f"Planning allowance · {cost_share:.0%} of test price",
+        "cost_share": cost_share if cost is None else None,
+    }
+    sales = target if sales is None else sales
+    cost = round(pricing["amount"] * cost_share, 2) if cost is None else cost
     return {"buyer": buyer, "job": job, "rights": rights, "currency": currency or "INR",
+            "assumptions": assumptions,
             "testPrice": pricing["amount"], "pricing": pricing, "benchmark": benchmark, "cost": cost, "sales": sales, "evidence": evidence,
             "ratings": ratings}

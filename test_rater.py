@@ -133,3 +133,18 @@ Comparable price: USD 200 foreign listing
         self.assertEqual(draft["benchmark"]["number"], 56)
         self.assertEqual(draft["testPrice"], 15000)
         self.assertEqual(draft["pricing"]["basis"], "Stated in document")
+
+    def test_scenario_fills_independently_and_preserves_document_zero(self):
+        from autofill import suggest
+        draft = suggest("A reusable workflow for a service.\nVariable cost per sale: ₹0", "Workflow")
+        self.assertEqual(draft["sales"], 1)
+        self.assertEqual(draft["cost"], 0)
+        self.assertEqual(draft["assumptions"]["sales"], "30-day test target")
+        self.assertEqual(draft["assumptions"]["cost"], "Stated in document")
+
+    def test_catalogue_offer_autofills_variable_cost(self):
+        from autofill import suggest
+        draft = suggest("Timing Backtesting Lab. A calculator for market-entry windows.", "Calculator")
+        self.assertEqual(draft["benchmark"]["number"], 56)
+        self.assertEqual(draft["sales"], 2)
+        self.assertEqual(draft["cost"], round(draft["testPrice"] * 0.40, 2))
